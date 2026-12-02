@@ -237,6 +237,8 @@ const I18N = {
     err_fields: "Tous les champs sont obligatoires.",
     err_groupe: "Le groupe doit être un nombre de 1 à 99 (ex. 3 ou 11).",
     err_mat: "Le matricule doit contenir uniquement des chiffres (6 à 16 chiffres).",
+    err_code: "Code de séance incorrect : vérifiez le code donné par le surveillant.",
+    st_checking: "Vérification du code de séance…",
     cons_title: "Consignes",
     cons_teacher: "Enseignant : Pr HAMIDOUCHE M'hamed.",
     cons_p1: "Durée : <strong>" + EXAM_MINUTES + " minutes</strong>. L'épreuve comporte 84 questions notées sur 20 points : 80 QCM notés automatiquement sur 16 points (0,2 point chacun), et 4 questions B et C notées par le professeur sur 4 points (1 point chacune). Une mauvaise réponse ne retire aucun point.",
@@ -344,6 +346,8 @@ const I18N = {
     err_fields: "جميع الخانات إجبارية.",
     err_groupe: "يجب أن يكون الفوج عددا من 1 إلى 99 (مثلا 3 أو 11).",
     err_mat: "يجب أن يتكون رقم التسجيل من أرقام فقط (من 6 إلى 16 رقما).",
+    err_code: "رمز الحصة غير صحيح: تحقق من الرمز الذي أعطاه المراقب.",
+    st_checking: "جارٍ التحقق من رمز الحصة…",
     cons_title: "التعليمات",
     cons_teacher: "الأستاذ: أ.د. أمحمد حميدوش.",
     cons_p1: "المدة: <strong>" + EXAM_MINUTES + " دقيقة</strong>. يتضمن الامتحان 84 سؤالا منقطة على 20 نقطة: 80 سؤالا متعدد الاختيارات تُصحَّح آليا على 16 نقطة (0,2 نقطة لكل سؤال)، و4 أسئلة من الجزأين B وC يصححها الأستاذ على 4 نقاط (نقطة لكل سؤال). الإجابة الخاطئة لا تُنقص أي نقطة.",
@@ -451,6 +455,8 @@ const I18N = {
     err_fields: "All fields are required.",
     err_groupe: "The group must be a number from 1 to 99 (e.g. 3 or 11).",
     err_mat: "The student number must contain digits only (6 to 16 digits).",
+    err_code: "Wrong session code: check the code given by the invigilator.",
+    st_checking: "Checking the session code…",
     cons_title: "Instructions",
     cons_teacher: "Teacher: Prof. HAMIDOUCHE M'hamed.",
     cons_p1: "Duration: <strong>" + EXAM_MINUTES + " minutes</strong>. The exam has 84 questions marked out of 20 points: 80 multiple choice questions marked automatically out of 16 points (0.2 point each), and 4 questions in parts B and C marked by the teacher out of 4 points (1 point each). A wrong answer never removes points.",
@@ -2068,8 +2074,19 @@ $("btn-id").onclick = () => {
   if (!MATRICULE_RE.test(matricule)) { $("id-err").textContent = t("err_mat"); return; }
   S.student = { nom, prenom, groupe: String(Number(g)), matricule, code };
   save();
-  $("id-err").textContent = "";
-  goCons();
+  /* Vérification du code de séance auprès du serveur dès la fiche (sans enregistrer de départ). */
+  if (!SCRIPT_URL.startsWith("https://")) { $("id-err").textContent = ""; goCons(); return; }
+  const btn = $("btn-id");
+  btn.disabled = true;
+  $("id-err").textContent = t("st_checking");
+  post({ action: "submit", probe: 1, nom, prenom, groupe: S.student.groupe, matricule, session: code, copyId: "VERIF_" + newId(), answers: {}, times: {} })
+    .then(res => {
+      if (res && res.reason === "session") { $("id-err").textContent = t("err_code"); return; }
+      if (res && res.reason === "already") { $("id-err").textContent = t("start_already"); return; }
+      $("id-err").textContent = ""; goCons();
+    })
+    .catch(() => { $("id-err").textContent = ""; goCons(); })
+    .finally(() => { btn.disabled = false; });
 };
 $("btn-back").onclick = openFiche;
 
